@@ -1,31 +1,43 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
+  ChevronRight,
   Flame,
+  Heart,
   ListMusic,
   LogOut,
-  Mail,
+  Music2,
   RefreshCw,
   Save,
+  Search,
   Shield,
-  Trophy,
+  Sparkles,
   User,
 } from 'lucide-react';
 import api, { getApiErrorMessage, MOOD_EMOJI, validatePassword, type Mood } from '../api/client';
-import LanguageSelector from '../components/LanguageSelector';
 import { useAuth } from '../context/AuthContext';
+import { useAppMode } from '../context/ModeContext';
+import {
+  getAppSettings,
+  saveAppSettings,
+  type AppSettings,
+  type AudioQuality,
+} from '../lib/appSettings';
 import { normalizeProfileBundle, type ProfileBundle } from '../lib/profileApi';
-import type { Language } from '../types/music';
+import LanguageSelector from '../components/LanguageSelector';
+import { type Language } from '../types/music';
 
 function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('') || '?';
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || '?'
+  );
 }
 
 function formatMemberSince(iso?: string | null) {
@@ -43,21 +55,45 @@ function formatMoodLabel(mood: string) {
 
 function ProfileSkeleton() {
   return (
-    <div className="space-y-6 max-w-3xl mx-auto animate-pulse max-lg:space-y-4">
-      <div className="h-36 rounded-2xl bg-white/5 max-lg:h-28" />
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-lg:gap-2.5">
+    <div className="w-full min-w-0 space-y-5 lg:-mx-2 lg:px-2 animate-pulse">
+      <div className="h-52 sm:h-64 rounded-2xl bg-white/5" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-xl bg-white/5 max-lg:h-20" />
+          <div key={i} className="h-20 rounded-xl bg-white/5" />
         ))}
       </div>
-      <div className="h-80 rounded-xl bg-white/5 max-lg:h-64" />
+      <div className="h-72 rounded-xl bg-white/5" />
     </div>
   );
 }
 
+function Field({
+  id,
+  label,
+  children,
+}: {
+  id?: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm text-white/55 block mb-2">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const inputClass =
+  'w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/12 text-white placeholder:text-white/35 text-sm outline-none focus:border-violet-400/50 focus:bg-white/[0.08] transition';
+
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth();
+  const { mode } = useAppMode();
   const navigate = useNavigate();
+  const isMusic = mode === 'music';
 
   const [bundle, setBundle] = useState<ProfileBundle | null>(null);
   const [name, setName] = useState('');
@@ -68,6 +104,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [settings, setSettings] = useState<AppSettings>(() => getAppSettings());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,7 +129,7 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const dirty = useMemo(() => {
@@ -143,7 +180,11 @@ export default function ProfilePage() {
       setUser(updated.user);
       setPassword('');
       setConfirmPassword('');
-      setMessage(`Profile saved. Song recommendations will use ${language}.`);
+      setMessage(
+        isMusic
+          ? `Profile saved. Home song icons will show ${language} music.`
+          : `Profile saved. Mood playlists will use ${language}.`,
+      );
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not update profile'));
     } finally {
@@ -160,11 +201,19 @@ export default function ProfilePage() {
 
   if (error && !bundle) {
     return (
-      <div className="max-w-3xl mx-auto glass rounded-xl border border-red-500/30 bg-red-500/10 p-8 text-center">
-        <User size={36} className="mx-auto mb-3 text-red-300/50" />
-        <p className="text-red-200 font-medium mb-2">Profile unavailable</p>
-        <p className="text-sm text-red-200/70 mb-4">{error}</p>
-        <button type="button" onClick={load} className="glass-btn text-sm inline-flex items-center gap-2">
+      <div className="w-full min-w-0 lg:-mx-2 lg:px-2 py-16 text-center space-y-4">
+        <div className="mx-auto w-16 h-16 rounded-full bg-red-500/10 border border-red-400/20 flex items-center justify-center">
+          <User size={28} className="text-red-300/70" />
+        </div>
+        <div>
+          <p className="text-lg font-semibold text-red-100">Profile unavailable</p>
+          <p className="text-sm text-red-200/60 mt-1">{error}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-neutral-900 text-sm font-semibold"
+        >
           <RefreshCw size={14} /> Try again
         </button>
       </div>
@@ -176,210 +225,307 @@ export default function ProfilePage() {
   const { stats, currentMood } = bundle;
   const email = bundle.user.email || user?.email || '';
 
+  const quickLinks = isMusic
+    ? [
+        { to: '/music/library', label: 'Your Library', icon: Heart, meta: 'Liked & recent' },
+        { to: '/playlists', label: 'Playlists', icon: ListMusic, meta: `${stats.playlistCount} playlists` },
+        { to: '/music/search', label: 'Search', icon: Search, meta: 'Find music' },
+        { to: '/music/queue', label: 'Queue', icon: Music2, meta: 'Now playing' },
+      ]
+    : [
+        { to: '/mood-sync', label: 'Mood Sync', icon: Sparkles, meta: 'Scan how you feel' },
+        { to: '/playlists', label: 'Playlists', icon: ListMusic, meta: `${stats.playlistCount} playlists` },
+        { to: '/analytics', label: 'Analytics', icon: Flame, meta: 'Mood trends' },
+        { to: '/history', label: 'Mood history', icon: BookOpen, meta: `${stats.totalMoodChecks} check-ins` },
+      ];
+
+  const statCards = isMusic
+    ? [
+        { label: 'Playlists', value: stats.playlistCount, icon: ListMusic, tone: 'violet' },
+        { label: 'Journals', value: stats.journalCount, icon: BookOpen, tone: 'sky' },
+        { label: 'Days with us', value: stats.memberDays || '—', icon: Calendar, tone: 'violet' },
+        { label: 'Check-ins', value: stats.totalMoodChecks, icon: Sparkles, tone: 'amber' },
+      ]
+    : [
+        { label: 'Check-ins', value: stats.totalMoodChecks, icon: Sparkles, tone: 'violet' },
+        { label: 'Streak', value: `${stats.streakDays}d`, icon: Flame, tone: 'orange' },
+        { label: 'Journals', value: stats.journalCount, icon: BookOpen, tone: 'sky' },
+        { label: 'Playlists', value: stats.playlistCount, icon: ListMusic, tone: 'violet' },
+      ];
+
   return (
-    <div className="w-full space-y-5 lg:space-y-6 profile-mobile max-lg:space-y-4 min-w-0">
-      <header className="glass rounded-2xl border border-white/10 p-4 sm:p-5 lg:p-6 max-lg:p-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 max-lg:gap-3">
-          <div className="flex items-start gap-4 min-w-0 max-lg:gap-3">
-            <div className="w-16 h-16 max-lg:w-14 max-lg:h-14 rounded-2xl bg-gradient-to-br from-violet-500/40 to-fuchsia-500/30 border border-white/15 flex items-center justify-center text-xl max-lg:text-lg font-bold shrink-0">
+    <div className="w-full min-w-0 space-y-6 lg:-mx-2 lg:px-2 pb-4">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/10">
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-800/80 via-purple-950/90 to-[#0b0b12]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(167,139,250,0.22),_transparent_55%)]" />
+        <div className="relative px-4 sm:px-6 lg:px-8 pt-6 pb-7 sm:pb-9">
+          <div className="flex items-start justify-between gap-3 mb-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-white/55">Profile</p>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="w-9 h-9 rounded-full border border-white/15 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 flex items-center justify-center"
+              aria-label="Refresh profile"
+            >
+              <RefreshCw size={15} />
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 sm:gap-7 text-center sm:text-left">
+            <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-br from-purple-400 to-fuchsia-700 shadow-2xl shadow-black/50 flex items-center justify-center text-3xl sm:text-4xl font-black text-white shrink-0 ring-4 ring-white/10">
               {initials(bundle.user.name)}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="hidden lg:flex items-center gap-2 text-sky-300/80 text-sm mb-1">
-                <User size={16} />
-                Account
-              </div>
-              <p className="lg:hidden text-xs text-sky-300/80 font-medium mb-1">Your account</p>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold break-words leading-tight">{bundle.user.name}</h1>
-              <p className="text-sm text-white/50 mt-1 flex items-start gap-1.5 max-lg:text-xs max-lg:leading-relaxed break-all">
-                <Mail size={14} className="shrink-0 mt-0.5" />
-                <span className="min-w-0">{email}</span>
+              <p className="text-xs font-medium text-violet-300/90 mb-1">
+                {isMusic ? `Only Music · ${language}` : `Mood Base · ${language}`}
               </p>
-              <p className="text-xs text-white/35 mt-1 flex items-start gap-1.5 max-lg:leading-relaxed break-words">
-                <Calendar size={12} className="shrink-0 mt-0.5" />
-                <span>
-                  Member since {formatMemberSince(bundle.user.createdAt)}
-                  {stats.memberDays > 0 ? ` · ${stats.memberDays} days` : ''}
-                </span>
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight break-words leading-[1.05]">
+                {bundle.user.name}
+              </h1>
+              <p className="text-sm sm:text-base text-white/55 mt-2 break-all">{email}</p>
+              <p className="text-xs text-white/40 mt-1">
+                Member since {formatMemberSince(bundle.user.createdAt)}
+                {stats.memberDays > 0 ? ` · ${stats.memberDays} days` : ''}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={load}
-            className="self-start p-2 rounded-lg border border-white/10 bg-white/5 text-white/60 hover:text-white"
-            aria-label="Refresh profile"
-          >
-            <RefreshCw size={16} />
-          </button>
         </div>
-      </header>
+      </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-lg:gap-2.5">
-        <div className="glass rounded-xl border border-white/10 p-4 max-lg:p-3 min-w-0">
-          <p className="text-xs text-white/45 uppercase tracking-wide max-lg:normal-case max-lg:tracking-normal">Check-ins</p>
-          <p className="text-2xl font-bold mt-1 max-lg:text-xl">{stats.totalMoodChecks}</p>
-        </div>
-        <div className="glass rounded-xl border border-orange-500/20 bg-orange-500/5 p-4 max-lg:p-3 min-w-0">
-          <p className="text-xs text-orange-200/70 uppercase tracking-wide flex items-center gap-1 max-lg:normal-case max-lg:tracking-normal">
-            <Flame size={12} /> Streak
-          </p>
-          <p className="text-2xl font-bold mt-1 max-lg:text-xl">{stats.streakDays}d</p>
-        </div>
-        <div className="glass rounded-xl border border-white/10 p-4 max-lg:p-3 min-w-0">
-          <p className="text-xs text-white/45 uppercase tracking-wide flex items-center gap-1 max-lg:normal-case max-lg:tracking-normal">
-            <BookOpen size={12} /> Journals
-          </p>
-          <p className="text-2xl font-bold mt-1 max-lg:text-xl">{stats.journalCount}</p>
-        </div>
-        <div className="glass rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 max-lg:p-3 min-w-0">
-          <p className="text-xs text-emerald-200/70 uppercase tracking-wide flex items-center gap-1 max-lg:normal-case max-lg:tracking-normal">
-            <Trophy size={12} /> Badges
-          </p>
-          <p className="text-2xl font-bold mt-1 max-lg:text-xl">{stats.achievementsUnlocked}</p>
-        </div>
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        {statCards.map(({ label, value, icon: Icon, tone }) => (
+          <div
+            key={label}
+            className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3.5 min-w-0"
+          >
+            <p className="text-xs text-white/45 flex items-center gap-1.5">
+              <Icon
+                size={12}
+                className={
+                  tone === 'orange'
+                    ? 'text-orange-300'
+                    : tone === 'violet'
+                      ? 'text-violet-300'
+                      : tone === 'amber'
+                        ? 'text-amber-300'
+                        : tone === 'sky'
+                          ? 'text-sky-300'
+                          : 'text-violet-300'
+                }
+              />
+              {label}
+            </p>
+            <p className="text-2xl font-bold mt-1 tabular-nums">{value}</p>
+          </div>
+        ))}
       </div>
 
-      {currentMood ? (
-        <section className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-4 sm:p-5 max-lg:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 max-lg:gap-2.5 min-w-0">
+      {currentMood && !isMusic ? (
+        <Link
+          to="/history"
+          className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.07] px-4 py-3.5 transition"
+        >
           <div className="min-w-0">
-            <p className="text-xs text-violet-200/70 uppercase tracking-wide mb-1 max-lg:normal-case max-lg:tracking-normal">Latest mood</p>
-            <p className="text-lg font-semibold flex items-center gap-2 max-lg:text-base">
-              {MOOD_EMOJI[currentMood.mood as Mood]} {formatMoodLabel(currentMood.mood)}
+            <p className="text-xs text-white/45 mb-0.5">Latest mood</p>
+            <p className="font-semibold flex items-center gap-2">
+              <span className="text-xl">{MOOD_EMOJI[currentMood.mood as Mood]}</span>
+              {formatMoodLabel(currentMood.mood)}
             </p>
           </div>
-          <Link to="/history" className="text-sm text-violet-300 hover:text-violet-200 max-lg:text-xs shrink-0">
-            View mood history →
-          </Link>
-        </section>
+          <span className="text-sm text-white/45 inline-flex items-center gap-1 shrink-0">
+            History <ChevronRight size={14} />
+          </span>
+        </Link>
       ) : null}
 
-      <section className="glass rounded-xl border border-white/10 p-5 sm:p-6 max-lg:p-3.5 space-y-5 max-lg:space-y-4 min-w-0">
+      {/* Quick links */}
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-white/45 px-1">Quick links</h2>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden divide-y divide-white/8">
+          {quickLinks.map(({ to, label, icon: Icon, meta }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center gap-3 px-4 py-3.5 hover:bg-white/[0.05] transition"
+            >
+              <span className="w-10 h-10 rounded-lg bg-white/8 flex items-center justify-center shrink-0">
+                <Icon size={18} className="text-white/70" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-sm">{label}</p>
+                <p className="text-xs text-white/40 truncate">{meta}</p>
+              </div>
+              <ChevronRight size={16} className="text-white/30 shrink-0" />
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Experience mode */}
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold">Experience</h2>
+          <p className="text-sm text-white/45 mt-0.5">
+            Currently in <span className="text-white/80">{isMusic ? 'Only Music' : 'Mood Base'}</span>
+          </p>
+        </div>
+        <Link
+          to="/choose-mode"
+          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border border-white/15 bg-white/5 hover:bg-white/10 text-sm font-medium shrink-0"
+        >
+          <Sparkles size={14} /> Switch mode
+        </Link>
+      </section>
+
+      {/* Account settings */}
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6 space-y-5">
         <div>
-          <h2 className="text-lg font-semibold max-lg:text-base">Account settings</h2>
-          <p className="text-sm text-white/50 mt-1 max-lg:text-xs max-lg:leading-relaxed">Update your display name, song language, or password.</p>
+          <h2 className="text-lg font-bold">Account</h2>
+          <p className="text-sm text-white/45 mt-1">
+            Display name, preferred song language, and password
+          </p>
         </div>
 
-        <div>
-          <label htmlFor="profile-name" className="text-sm text-white/60 block mb-2">
-            Display name
-          </label>
+        <Field id="profile-name" label="Display name">
           <input
             id="profile-name"
-            className="glass-input w-full"
+            className={inputClass}
             placeholder="Your name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoComplete="name"
           />
-        </div>
+        </Field>
 
-        <div className="lg:hidden">
-          <LanguageSelector
-            value={language}
-            onChange={setLanguage}
-            label="Preferred song language"
-            compact
-          />
-        </div>
-        <div className="hidden lg:block">
-          <LanguageSelector value={language} onChange={setLanguage} label="Preferred song language" />
-        </div>
+        <LanguageSelector
+          value={language}
+          onChange={setLanguage}
+          label={isMusic ? 'Home song language' : 'Mood playlist language'}
+          hint={
+            isMusic
+              ? 'Home shows this language. Search finds songs in any language.'
+              : 'Mood playlists play songs in this language only. Search still finds any language.'
+          }
+        />
 
-        <div className="grid sm:grid-cols-2 gap-4 max-lg:grid-cols-1 max-lg:gap-3">
-          <div>
-            <label htmlFor="profile-password" className="text-sm text-white/60 block mb-2">
-              New password
-            </label>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field id="profile-password" label="New password">
             <input
               id="profile-password"
-              className="glass-input w-full"
+              className={inputClass}
               type="password"
               placeholder="Leave blank to keep current"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
             />
-          </div>
-          <div>
-            <label htmlFor="profile-confirm" className="text-sm text-white/60 block mb-2">
-              Confirm password
-            </label>
+          </Field>
+          <Field id="profile-confirm" label="Confirm password">
             <input
               id="profile-confirm"
-              className="glass-input w-full"
+              className={inputClass}
               type="password"
               placeholder="Repeat new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
             />
-          </div>
+          </Field>
         </div>
 
-        <p className="text-xs text-white/40 flex items-start gap-2 max-lg:leading-relaxed break-words">
+        <p className="text-xs text-white/40 flex items-start gap-2">
           <Shield size={14} className="shrink-0 mt-0.5" />
           Password must be at least 8 characters with one uppercase letter and one number.
         </p>
 
         {error ? (
-          <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 max-lg:text-xs break-words">{error}</p>
+          <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
+            {error}
+          </p>
         ) : null}
         {message ? (
-          <p className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2 max-lg:text-xs break-words">{message}</p>
+          <p className="text-sm text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded-xl px-3 py-2">
+            {message}
+          </p>
         ) : null}
 
         <button
           type="button"
-          className="glass-btn w-full sm:w-auto max-lg:w-full inline-flex items-center justify-center gap-2 disabled:opacity-50"
-          onClick={save}
+          onClick={() => void save()}
           disabled={saving || !dirty}
+          className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-violet-500 text-white text-sm font-semibold hover:bg-violet-400 disabled:opacity-40 transition w-full sm:w-auto"
         >
           <Save size={16} />
           {saving ? 'Saving…' : 'Save changes'}
         </button>
       </section>
 
-      <section className="glass rounded-xl border border-white/10 p-5 max-lg:p-3.5 min-w-0">
-        <h2 className="text-sm font-semibold text-white/70 uppercase tracking-wide mb-3 max-lg:normal-case max-lg:tracking-normal max-lg:text-base">
-          Quick links
-        </h2>
-        <div className="hidden lg:grid lg:grid-cols-3 gap-2 text-sm">
-          <Link to="/playlists" className="px-3 py-2.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 flex items-center gap-2">
-            <ListMusic size={14} /> Playlists ({stats.playlistCount})
-          </Link>
-          <Link to="/achievements" className="px-3 py-2.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 flex items-center gap-2">
-            <Trophy size={14} /> Achievements
-          </Link>
-          <Link to="/reports" className="px-3 py-2.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 flex items-center gap-2">
-            <Calendar size={14} /> Reports
-          </Link>
+      {/* App preferences */}
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-6 space-y-5">
+        <div>
+          <h2 className="text-lg font-bold">Preferences</h2>
+          <p className="text-sm text-white/45 mt-1">Reminders, defaults, and audio</p>
         </div>
-        <div className="lg:hidden profile-mobile-links">
-          <Link to="/playlists" className="profile-mobile-link">
-            <ListMusic size={16} className="shrink-0 text-purple-300" />
-            <span className="min-w-0 truncate">Playlists ({stats.playlistCount})</span>
-          </Link>
-          <Link to="/achievements" className="profile-mobile-link">
-            <Trophy size={16} className="shrink-0 text-amber-300" />
-            <span className="min-w-0 truncate">Achievements</span>
-          </Link>
-          <Link to="/reports" className="profile-mobile-link">
-            <Calendar size={16} className="shrink-0 text-sky-300" />
-            <span className="min-w-0 truncate">Reports</span>
-          </Link>
+
+        <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+          <span className="text-white/70">Daily check-in reminder</span>
+          <input
+            type="checkbox"
+            checked={settings.checkInReminders}
+            onChange={(e) => setSettings(saveAppSettings({ checkInReminders: e.target.checked }))}
+            className="accent-violet-400 w-4 h-4"
+          />
+        </label>
+
+        <Field label="Default experience after login">
+          <select
+            className={inputClass}
+            value={settings.defaultMode}
+            onChange={(e) =>
+              setSettings(saveAppSettings({ defaultMode: e.target.value as AppSettings['defaultMode'] }))
+            }
+          >
+            <option value="ask">Always ask (chooser)</option>
+            <option value="mood">Mood Base</option>
+            <option value="music">Only Music</option>
+          </select>
+        </Field>
+
+        <Field label="Audio preference">
+          <select
+            className={inputClass}
+            value={settings.audioQuality}
+            onChange={(e) =>
+              setSettings(saveAppSettings({ audioQuality: e.target.value as AudioQuality }))
+            }
+          >
+            <option value="auto">Auto</option>
+            <option value="high">Prefer high quality</option>
+            <option value="data-saver">Data saver</option>
+          </select>
+        </Field>
+
+        <div className="rounded-xl border border-white/8 bg-black/20 px-4 py-3.5 text-xs text-white/45 space-y-1">
+          <p className="text-sm text-white/70 font-medium mb-1.5">Player shortcuts</p>
+          <p>Space — play / pause</p>
+          <p>← → — previous / next</p>
+          <p>L — like · S — shuffle · R — repeat</p>
+          <p>Sleep timer & volume live on the Queue page</p>
         </div>
       </section>
 
-      <section className="glass rounded-xl border border-red-500/20 bg-red-500/5 p-5 max-lg:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 max-lg:gap-2.5 min-w-0">
+      {/* Sign out */}
+      <section className="rounded-2xl border border-red-500/20 bg-red-500/[0.06] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium text-red-100 max-lg:text-sm">Sign out</p>
-          <p className="text-sm text-red-200/60 max-lg:text-xs max-lg:leading-relaxed">End your session on this device.</p>
+          <p className="font-semibold text-red-100">Sign out</p>
+          <p className="text-sm text-red-200/55 mt-0.5">End your session on this device</p>
         </div>
         <button
           type="button"
           onClick={handleLogout}
-          className="px-4 py-2 rounded-lg border border-red-400/30 bg-red-500/10 text-red-200 hover:bg-red-500/20 inline-flex items-center justify-center gap-2 text-sm max-lg:w-full"
+          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-full border border-red-400/30 bg-red-500/10 text-red-200 hover:bg-red-500/20 text-sm font-medium shrink-0"
         >
           <LogOut size={14} /> Log out
         </button>

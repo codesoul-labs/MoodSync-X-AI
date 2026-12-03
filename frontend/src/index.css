@@ -15,9 +15,10 @@
   --mobile-gap: 0.5rem;
   --mobile-header-h: 3.25rem;
   --mobile-nav-h: 4rem;
-  --mobile-mini-player-h: 3.5rem;
-  --mobile-expanded-player-h: 11rem;
+  --mobile-mini-player-h: 4rem;
+  --mobile-expanded-player-h: 12.5rem;
   --mobile-scroll-buffer: 1.25rem;
+  --mobile-touch: 2.75rem;
 }
 
 @media (max-width: 1023px) {
@@ -109,13 +110,19 @@
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  padding: 0.25rem 0.1rem;
+  padding: 0.35rem 0.1rem;
+  min-height: var(--mobile-nav-h);
   font-size: 0.625rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: rgba(255, 255, 255, 0.42);
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.mobile-nav-tab:active {
+  transform: scale(0.96);
 }
 
 .mobile-nav-tab-active {
@@ -124,6 +131,49 @@
 
 .mobile-nav-tab-active svg {
   color: #c4b5fd;
+}
+
+@media (max-width: 1023px) {
+  .ms-scrubber {
+    height: 1.35rem;
+    min-height: 1.35rem;
+  }
+
+  .mobile-browse-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .mobile-browse-card {
+    height: 5.75rem;
+  }
+
+  .mobile-lang-rail {
+    display: flex;
+    gap: 0.55rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.25rem;
+  }
+
+  .mobile-lang-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-lang-chip {
+    flex: 0 0 auto;
+    min-width: 7.5rem;
+    height: 4.25rem;
+    border-radius: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  }
 }
 
 .mobile-section-title {
@@ -299,7 +349,7 @@
   margin-bottom: 0.5rem;
 }
 
-/* Player dock — sits directly above bottom tab bar (Spotify / JioSaavn style) */
+/* Player dock — sits directly above bottom tab bar */
 .mobile-player-dock {
   position: fixed;
   left: 0;
@@ -309,6 +359,7 @@
   backdrop-filter: blur(20px);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
 }
 
 .mobile-player-dock-mini {
@@ -324,6 +375,201 @@
 .mobile-player-dock-inner {
   padding-left: var(--mobile-inset-x);
   padding-right: max(1rem, var(--mobile-safe-right));
+}
+
+/* —— Spotify-structure player polish (MoodSync violet brand) —— */
+.now-playing-screen {
+  animation: now-playing-slide-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes now-playing-slide-up {
+  from {
+    opacity: 0.65;
+    transform: translateY(12%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.now-playing-art-zoom {
+  animation: now-playing-art-breathe 8s ease-in-out infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+@keyframes now-playing-art-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+.now-playing-canvas-sweep {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(196, 181, 253, 0.28) 42%,
+    rgba(244, 114, 182, 0.18) 55%,
+    transparent 72%
+  );
+  background-size: 220% 220%;
+  animation: now-playing-sweep 5.5s ease-in-out infinite;
+}
+
+@keyframes now-playing-sweep {
+  0% {
+    background-position: 0% 40%;
+    opacity: 0.35;
+  }
+  50% {
+    background-position: 100% 60%;
+    opacity: 0.7;
+  }
+  100% {
+    background-position: 0% 40%;
+    opacity: 0.35;
+  }
+}
+
+.now-playing-backdrop-shift {
+  animation: now-playing-backdrop 14s ease-in-out infinite alternate;
+}
+
+@keyframes now-playing-backdrop {
+  from {
+    transform: scale(1.2) translate3d(-2%, 0, 0);
+  }
+  to {
+    transform: scale(1.35) translate3d(2%, -1%, 0);
+  }
+}
+
+.ms-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.ms-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.ms-scrubber:hover::-webkit-slider-thumb,
+.ms-scrubber:focus::-webkit-slider-thumb,
+.ms-scrubber:active::-webkit-slider-thumb {
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.ms-scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+}
+
+.ms-scrubber:hover::-moz-range-thumb,
+.ms-scrubber:focus::-moz-range-thumb {
+  opacity: 1;
+}
+
+.ms-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  width: 14px;
+}
+
+.ms-eq-bars span {
+  width: 3px;
+  border-radius: 1px;
+  background: #c4b5fd;
+  animation: ms-eq 0.85s ease-in-out infinite;
+}
+
+.ms-eq-bars span:nth-child(1) {
+  height: 40%;
+  animation-delay: 0s;
+}
+.ms-eq-bars span:nth-child(2) {
+  height: 85%;
+  animation-delay: 0.15s;
+}
+.ms-eq-bars span:nth-child(3) {
+  height: 55%;
+  animation-delay: 0.28s;
+}
+
+@keyframes ms-eq {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.ms-player-bar {
+  animation: ms-player-bar-in 0.28s ease-out both;
+}
+
+@keyframes ms-player-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ms-marquee {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ms-marquee > span {
+  display: inline-block;
+  padding-right: 2rem;
+}
+
+.ms-marquee.is-overflow > span {
+  animation: ms-marquee-scroll 12s linear infinite;
+}
+
+@keyframes ms-marquee-scroll {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(-50%));
+  }
 }
 
 /* MoodBuddy — floating FAB bottom-right on mobile */
@@ -580,6 +826,67 @@ body.assistant-sheet-open {
   filter: blur(60px);
   pointer-events: none;
   opacity: 0.45;
+}
+
+@keyframes auth-orb-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(12px, -18px) scale(1.06); }
+}
+
+.auth-glow-orb.is-alive {
+  animation: auth-orb-drift 9s ease-in-out infinite;
+}
+
+@keyframes auth-panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-panel-rise {
+  animation: auth-panel-rise 0.45s ease-out both;
+}
+
+.auth-field {
+  @apply w-full h-12 px-4 rounded-xl outline-none transition text-[16px];
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: white;
+}
+
+.auth-field::placeholder {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.auth-field:focus {
+  border-color: rgba(167, 139, 250, 0.65);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+.auth-field-admin:focus {
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.auth-submit {
+  @apply w-full h-12 rounded-xl font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 45%, #db2777 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 28px rgba(124, 58, 237, 0.35);
+}
+
+.auth-submit:hover {
+  filter: brightness(1.06);
+}
+
+.auth-submit-admin {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #ea580c 100%);
+  box-shadow: 0 10px 28px rgba(217, 119, 6, 0.35);
 }
 
 @media print {

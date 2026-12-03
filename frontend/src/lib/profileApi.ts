@@ -5,6 +5,7 @@ export interface ProfileUser {
   preferredLanguage?: string;
   createdAt?: string | null;
   isAdmin?: boolean;
+  emailVerified?: boolean;
   lastLoginAt?: string | null;
 }
 

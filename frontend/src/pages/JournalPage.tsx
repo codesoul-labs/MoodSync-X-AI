@@ -8,7 +8,6 @@ import {
   Loader2,
   PenLine,
   Sparkles,
-  Trophy,
 } from 'lucide-react';
 import api, { MOOD_COLORS, MOOD_EMOJI, type Mood } from '../api/client';
 import MoodSelector from '../components/MoodSelector';
@@ -113,7 +112,7 @@ export default function JournalPage() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [success, setSuccess] = useState<{ mood: Mood; achievements: string[] } | null>(null);
+  const [success, setSuccess] = useState<{ mood: Mood } | null>(null);
   const [error, setError] = useState('');
 
   const hint = useMemo(() => (mood ? null : hintMoodFromText(text)), [text, mood]);
@@ -170,12 +169,10 @@ export default function JournalPage() {
 
       const { data } = await api.post<{
         journal: JournalEntry;
-        newAchievements?: string[];
       }>('/api/journals', payload);
 
       setSuccess({
         mood: data.journal.detectedMood,
-        achievements: data.newAchievements || [],
       });
       await loadEntries();
     } catch {
@@ -200,8 +197,8 @@ export default function JournalPage() {
   return (
     <div className="w-full space-y-5 lg:space-y-8">
       {/* Header */}
-      <section className="rounded-2xl border border-white/10 overflow-hidden bg-gradient-to-br from-emerald-900/30 via-teal-900/20 to-slate-900/40 p-4 sm:p-6 lg:p-8">
-        <p className="hidden lg:flex text-xs uppercase tracking-widest text-emerald-300/80 font-semibold mb-1 items-center gap-1.5">
+      <section className="rounded-2xl border border-white/10 overflow-hidden bg-gradient-to-br from-violet-900/30 via-purple-900/20 to-slate-900/40 p-4 sm:p-6 lg:p-8">
+        <p className="hidden lg:flex text-xs uppercase tracking-widest text-violet-300/80 font-semibold mb-1 items-center gap-1.5">
           <BookOpen size={14} />
           Daily journal
         </p>
@@ -218,7 +215,7 @@ export default function JournalPage() {
             <div className="glass rounded-xl border border-white/10 p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <label className="text-sm font-medium text-white/80 flex items-center gap-2">
-                  <PenLine size={16} className="text-emerald-300" />
+                  <PenLine size={16} className="text-violet-300" />
                   Your entry
                 </label>
                 <div className="flex items-center gap-2">
@@ -267,7 +264,7 @@ export default function JournalPage() {
                       key={prompt}
                       type="button"
                       onClick={() => applyPrompt(prompt)}
-                      className="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/55 hover:bg-emerald-500/15 hover:text-white hover:border-emerald-400/30 transition"
+                      className="text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/55 hover:bg-violet-500/15 hover:text-white hover:border-violet-400/30 transition"
                     >
                       {prompt}
                     </button>
@@ -318,12 +315,6 @@ export default function JournalPage() {
                   <p className="text-sm text-white/55 mt-0.5">
                     {MOOD_PROFILES[success.mood]?.wellnessTip}
                   </p>
-                  {success.achievements.length > 0 && (
-                    <p className="text-sm text-amber-300/90 mt-2 flex items-center gap-1.5">
-                      <Trophy size={14} />
-                      {success.achievements.join(', ')}
-                    </p>
-                  )}
                 </div>
               </div>
             )}

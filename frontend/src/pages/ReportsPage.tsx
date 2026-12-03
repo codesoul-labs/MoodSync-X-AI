@@ -8,6 +8,7 @@ import {
   ListMusic,
   Printer,
   RefreshCw,
+  Share2,
   Sparkles,
   Target,
   Trophy,
@@ -145,6 +146,24 @@ export default function ReportsPage() {
             >
               <RefreshCw size={16} />
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!report) return;
+                const mood = report.summary.mostCommonMood
+                  ? formatMoodLabel(report.summary.mostCommonMood)
+                  : 'varied moods';
+                const text = `My MoodSync wellness report (${days}d): ${report.summary.totalMoodChecks} check-ins, streak focus on ${mood}.`;
+                if (navigator.share) {
+                  void navigator.share({ title: 'MoodSync wellness report', text });
+                } else {
+                  void navigator.clipboard.writeText(text);
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg text-sm border border-white/10 text-white/60 hover:text-white inline-flex items-center gap-1.5"
+            >
+              <Share2 size={14} /> Share
+            </button>
             <button type="button" onClick={() => window.print()} className="glass-btn text-sm flex items-center gap-2">
               <Printer size={14} /> Print / PDF
             </button>
@@ -177,8 +196,8 @@ export default function ReportsPage() {
             )}
           </p>
         </div>
-        <div className="glass rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <p className="text-xs text-emerald-200/70 uppercase tracking-wide flex items-center gap-1">
+        <div className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+          <p className="text-xs text-violet-200/70 uppercase tracking-wide flex items-center gap-1">
             <Trophy size={12} /> Achievements
           </p>
           <p className="text-2xl font-bold mt-1">{report.wellness.achievementsUnlocked}</p>
@@ -246,7 +265,7 @@ export default function ReportsPage() {
               </div>
               <p className="text-sm text-white/60 mt-3 leading-relaxed">{emotionDna.insight}</p>
               {profile?.wellnessTip ? (
-                <p className="text-sm text-emerald-300/80 mt-2">Tip: {profile.wellnessTip}</p>
+                <p className="text-sm text-violet-300/80 mt-2">Tip: {profile.wellnessTip}</p>
               ) : null}
             </div>
             <div className="space-y-2">

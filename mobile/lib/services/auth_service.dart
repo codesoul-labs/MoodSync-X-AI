@@ -47,7 +47,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(String name, String email, String password, String language) async {
+  Future<bool> register(String name, String email, String password, [String language = 'English']) async {
     error = null;
     try {
       final data = await _api.post('/api/auth/register', data: {

@@ -30,7 +30,62 @@ def mood_column(**kwargs):
     )
 
 
-SUPPORTED_LANGUAGES = ["English", "Hindi", "Tamil", "Telugu", "Punjabi", "Kannada"]
+SUPPORTED_LANGUAGES = [
+    # Global + major
+    "English",
+    "Hindi",
+    "Tamil",
+    "Telugu",
+    "Punjabi",
+    "Kannada",
+    "Malayalam",
+    "Marathi",
+    "Bengali",
+    "Gujarati",
+    "Bhojpuri",
+    "Haryanvi",
+    # Indian state / district languages
+    "Odia",
+    "Assamese",
+    "Rajasthani",
+    "Urdu",
+    "Sanskrit",
+    "Nepali",
+    "Dogri",
+    "Chhattisgarhi",
+    "Maithili",
+    "Santali",
+    "Bodo",
+    "Konkani",
+    "Kashmiri",
+    "Sindhi",
+    "Manipuri",
+    "Tulu",
+    "Garhwali",
+    "Kumaoni",
+    "Sambalpuri",
+    "Pahari",
+    "Khasi",
+    "Kokborok",
+    "Ladakhi",
+    "Magahi",
+    # World
+    "Spanish",
+    "Korean",
+    "Arabic",
+    "Japanese",
+    "French",
+    "Portuguese",
+    "German",
+    "Italian",
+    "Turkish",
+    "Indonesian",
+    "Mandarin",
+    "Russian",
+    "Thai",
+    "Vietnamese",
+    "Latin",
+]
 
 
 class User(db.Model):
@@ -42,6 +97,12 @@ class User(db.Model):
     password = db.Column(db.String(255), nullable=False)
     password_plain = db.Column(db.String(255), nullable=True)
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
+    email_verified = db.Column(db.Boolean, default=True, nullable=False)
+    email_verify_token = db.Column(db.String(128), nullable=True, index=True)
+    email_verify_code = db.Column(db.String(12), nullable=True)
+    email_verify_expires = db.Column(db.DateTime, nullable=True)
+    google_sub = db.Column(db.String(64), unique=True, nullable=True, index=True)
+    auth_provider = db.Column(db.String(20), default="local", nullable=False)
     preferred_language = db.Column(db.String(50), default="English")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login_at = db.Column(db.DateTime, nullable=True)
@@ -60,6 +121,8 @@ class User(db.Model):
             "preferredLanguage": self.preferred_language or "English",
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "isAdmin": bool(self.is_admin),
+            "emailVerified": bool(self.email_verified) or bool(self.is_admin),
+            "authProvider": self.auth_provider or "local",
             "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
         }
         if admin_view:
@@ -111,7 +174,11 @@ class Song(db.Model):
 
     def to_dict(self):
         saavn_id = self.external_id
-        play_url = f"/api/music/play/{saavn_id}" if saavn_id else None
+        source = self.source or "local"
+        # Local offline tracks stream through authenticated audio endpoint
+        local_play = f"/api/songs/{self.id}/stream" if self.audio_file or source == "local" else None
+        play_url = f"/api/music/play/{saavn_id}" if saavn_id else local_play
+        audio_url = self.preview_url or local_play
         return {
             "id": self.id,
             "songName": self.song_name,
@@ -120,13 +187,15 @@ class Song(db.Model):
             "language": self.language,
             "album": self.album,
             "movie": self.movie,
-            "audioUrl": self.preview_url,
-            "previewUrl": self.preview_url,
+            "audioUrl": audio_url,
+            "previewUrl": self.preview_url or local_play,
             "imageUrl": self.image_url,
-            "source": self.source or "local",
+            "source": source,
             "saavnId": saavn_id,
             "playUrl": play_url,
             "externalId": saavn_id,
+            "audioFile": self.audio_file,
+            "offline": bool(self.audio_file) or source == "local",
         }
 
 
@@ -236,3 +305,46 @@ class UserActivity(db.Model):
             "userAgent": self.user_agent,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class LikedSong(db.Model):
+    __tablename__ = "liked_songs"
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    track_key = db.Column(db.String(120), nullable=False)
+    saavn_id = db.Column(db.String(50), nullable=True, index=True)
+    song_name = db.Column(db.String(255), nullable=False)
+    artist = db.Column(db.String(255), nullable=True)
+    meta_json = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "track_key", name="uq_user_liked_track"),)
+
+
+class RecentlyPlayed(db.Model):
+    __tablename__ = "recently_played"
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    track_key = db.Column(db.String(120), nullable=False)
+    saavn_id = db.Column(db.String(50), nullable=True, index=True)
+    song_name = db.Column(db.String(255), nullable=False)
+    artist = db.Column(db.String(255), nullable=True)
+    meta_json = db.Column(db.Text, nullable=True)
+    played_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "track_key", name="uq_user_recent_track"),)
+
+
+class FollowedArtist(db.Model):
+    __tablename__ = "followed_artists"
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    artist_name = db.Column(db.String(255), nullable=False)
+    artist_key = db.Column(db.String(255), nullable=False)
+    language = db.Column(db.String(50), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "artist_key", name="uq_user_followed_artist"),)

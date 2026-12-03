@@ -1,18 +1,29 @@
 import { NavLink } from 'react-router-dom';
-import { Library, ListMusic, MoreHorizontal, ScanFace, User } from 'lucide-react';
+import { Heart, Home, ListMusic, MoreHorizontal, ScanFace, Search, User } from 'lucide-react';
+import { useAppMode } from '../context/ModeContext';
 
 interface Props {
   onMore: () => void;
 }
 
-const tabs = [
+const moodTabs = [
   { to: '/mood-sync', label: 'Mood', icon: ScanFace },
-  { to: '/music', label: 'Music', icon: Library },
+  { to: '/dashboard', label: 'Home', icon: Home },
   { to: '/playlists', label: 'Lists', icon: ListMusic },
   { to: '/profile', label: 'You', icon: User },
 ] as const;
 
+const musicTabs = [
+  { to: '/music', label: 'Home', icon: Home },
+  { to: '/music/search', label: 'Search', icon: Search },
+  { to: '/music/library', label: 'Library', icon: Heart },
+  { to: '/profile', label: 'You', icon: User },
+] as const;
+
 export default function MobileBottomNav({ onMore }: Props) {
+  const { mode } = useAppMode();
+  const tabs = mode === 'music' ? musicTabs : moodTabs;
+
   return (
     <nav
       className="lg:hidden fixed bottom-0 left-0 right-0 z-[48] mobile-bottom-nav no-print"
@@ -23,6 +34,7 @@ export default function MobileBottomNav({ onMore }: Props) {
           <NavLink
             key={to}
             to={to}
+            end={to === '/music'}
             className={({ isActive }) =>
               `mobile-nav-tab ${isActive ? 'mobile-nav-tab-active' : ''}`
             }

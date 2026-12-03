@@ -12,7 +12,7 @@ const api = axios.create({
 export const musicApi = axios.create({
   baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 45000,
+  timeout: 60000,
 });
 
 function attachAuth(config: import('axios').InternalAxiosRequestConfig) {
@@ -78,6 +78,6 @@ export const MOOD_COLORS: Record<Mood, string> = {
   HAPPY: '#f59e0b',
   SAD: '#3b82f6',
   ANGRY: '#ef4444',
-  RELAXED: '#22c55e',
+  RELAXED: '#a78bfa',
   NEUTRAL: '#9ca3af',
 };

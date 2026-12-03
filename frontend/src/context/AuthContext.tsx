@@ -11,6 +11,7 @@ interface AuthContextType {
   token: string | null;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<User>;
+  loginWithGoogle: (credential: string, preferredLanguage?: string) => Promise<User>;
   register: (name: string, email: string, password: string, preferredLanguage?: string) => Promise<void>;
   logout: () => void;
   setUser: (user: User) => void;
@@ -112,6 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user as User;
   };
 
+  const loginWithGoogle = async (credential: string, preferredLanguage = 'English') => {
+    const { data } = await api.post('/api/auth/google', { credential, preferredLanguage });
+    applySession(data.token, data.user);
+    return data.user as User;
+  };
+
   const register = async (name: string, email: string, password: string, preferredLanguage = 'English') => {
     const { data } = await api.post('/api/auth/register', {
       name,
@@ -133,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isAdmin: Boolean(user?.isAdmin),
         login,
+        loginWithGoogle,
         register,
         logout,
         setUser,

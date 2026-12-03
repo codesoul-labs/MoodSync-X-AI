@@ -123,8 +123,8 @@ function StatCard({
 
 const QUICK_ACTIONS = [
   { to: '/mood-sync', label: 'Mood Sync', hint: 'Scan your face', icon: ScanFace, color: '#a78bfa' },
-  { to: '/music', label: 'Music Library', hint: 'Search & play', icon: Music2, color: '#60a5fa' },
-  { to: '/journal', label: 'Journal', hint: 'Write today', icon: BookOpen, color: '#34d399' },
+  { to: '/mood-reset', label: 'Guided Reset', hint: 'Breath + playlist', icon: Sparkles, color: '#a78bfa' },
+  { to: '/journal', label: 'Journal', hint: 'Write today', icon: BookOpen, color: '#fbbf24' },
   { to: '/analytics', label: 'Analytics', hint: 'Deep insights', icon: BarChart3, color: '#f472b6' },
 ] as const;
 
@@ -151,6 +151,9 @@ export default function DashboardPage() {
   const [recsLoading, setRecsLoading] = useState(true);
   const [chartsLoading, setChartsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [smartPlaylists, setSmartPlaylists] = useState<
+    { id: string; mood: Mood; title: string; subtitle: string; items: Song[] }[]
+  >([]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -197,11 +200,23 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const loadSmartPlaylists = useCallback(async () => {
+    try {
+      const { data } = await api.get<{
+        items: { id: string; mood: Mood; title: string; subtitle: string; items: Song[] }[];
+      }>('/api/music/smart-mood-playlists');
+      setSmartPlaylists(Array.isArray(data.items) ? data.items : []);
+    } catch {
+      setSmartPlaylists([]);
+    }
+  }, []);
+
   useEffect(() => {
     loadDashboard();
     loadRecommendations();
     loadCharts();
-  }, [loadDashboard, loadCharts, loadRecommendations]);
+    loadSmartPlaylists();
+  }, [loadDashboard, loadCharts, loadRecommendations, loadSmartPlaylists]);
 
   if (loading) return <DashboardSkeleton />;
 
@@ -264,6 +279,38 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* Weekly wellness + reminder */}
+      <section className="grid sm:grid-cols-2 gap-3">
+        <div className="glass rounded-xl border border-orange-400/20 bg-orange-500/5 p-4">
+          <p className="text-xs uppercase tracking-wide text-orange-200/70 flex items-center gap-1">
+            <Flame size={12} /> Weekly wellness
+          </p>
+          <p className="text-2xl font-bold mt-1">{stats.streak} day streak</p>
+          <p className="text-sm text-white/50 mt-1">
+            {stats.totalMoodChecks} check-ins total · {stats.journalCount} journal entries
+          </p>
+          <Link to="/analytics" className="text-xs text-orange-200/80 hover:underline mt-2 inline-block">
+            Open analytics →
+          </Link>
+        </div>
+        <div className="glass rounded-xl border border-violet-400/20 bg-violet-500/5 p-4">
+          <p className="text-xs uppercase tracking-wide text-violet-200/70">Check-in tip</p>
+          <p className="text-sm text-white/70 mt-2 leading-relaxed">
+            {current
+              ? `You’re on a roll — try a Guided Reset or journal how ${formatMoodLabel(current.mood)} feels today.`
+              : 'No check-in yet today. A 10-second Mood Sync keeps your streak alive.'}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Link to="/mood-sync" className="text-xs text-violet-200 hover:underline">
+              Mood Sync
+            </Link>
+            <Link to="/mood-reset" className="text-xs text-violet-200 hover:underline">
+              Guided Reset
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Quick actions */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {QUICK_ACTIONS.map(({ to, label, hint, icon: Icon, color }) => (
@@ -286,6 +333,41 @@ export default function DashboardPage() {
           </Link>
         ))}
       </section>
+
+      {smartPlaylists.length > 0 ? (
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold">Smart mood playlists</h2>
+              <p className="text-xs text-white/45">Auto-built from your recent emotional pattern</p>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {smartPlaylists.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => pl.items.length && playQueue(pl.items)}
+                className="glass p-4 rounded-xl border border-white/10 text-left hover:border-white/25 transition"
+                style={{ borderColor: `${MOOD_COLORS[pl.mood]}33` }}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl">{MOOD_EMOJI[pl.mood]}</span>
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate" style={{ color: MOOD_COLORS[pl.mood] }}>
+                      {pl.title}
+                    </p>
+                    <p className="text-xs text-white/45 truncate">{pl.subtitle}</p>
+                  </div>
+                </div>
+                <p className="text-xs text-sky-300 mt-3 inline-flex items-center gap-1">
+                  <Play size={12} fill="currentColor" /> Play {pl.items.length} songs
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Current mood + stats */}
       <section className="grid lg:grid-cols-3 gap-4">

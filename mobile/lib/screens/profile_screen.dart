@@ -35,9 +35,10 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Text(user?.name ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                     Text(user?.email ?? '', style: TextStyle(color: Colors.white.withValues(alpha: 0.55))),
-                    if (user?.preferredLanguage != null)
-                      Text('Language: ${user!.preferredLanguage}',
-                          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.45))),
+                    Text(
+                      'Song language: ${user?.preferredLanguage ?? 'Hindi'}',
+                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.45)),
+                    ),
                   ],
                 ),
               ),

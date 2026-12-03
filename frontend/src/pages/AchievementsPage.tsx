@@ -88,7 +88,7 @@ function AchievementCard({ item }: { item: AchievementItem }) {
               {item.tier}
             </span>
             {item.unlocked ? (
-              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/25">
                 Unlocked
               </span>
             ) : null}
@@ -118,7 +118,7 @@ function AchievementCard({ item }: { item: AchievementItem }) {
           ) : null}
         </div>
       ) : (
-        <p className="text-xs text-emerald-300/90 font-medium">
+        <p className="text-xs text-violet-300/90 font-medium">
           Earned {item.unlockedAt ? formatDate(item.unlockedAt) : 'recently'}
         </p>
       )}
@@ -216,15 +216,15 @@ export default function AchievementsPage() {
       </header>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="glass rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <p className="text-xs text-emerald-200/70 uppercase tracking-wide flex items-center gap-1">
+        <div className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+          <p className="text-xs text-violet-200/70 uppercase tracking-wide flex items-center gap-1">
             <Unlock size={12} /> Unlocked
           </p>
-          <p className="text-3xl font-bold mt-1 text-emerald-100">
+          <p className="text-3xl font-bold mt-1 text-violet-100">
             {summary.unlocked}
             <span className="text-lg font-normal text-white/40"> / {summary.total}</span>
           </p>
-          <ProgressBar value={summary.percent} className="bg-emerald-400 mt-3" />
+          <ProgressBar value={summary.percent} className="bg-violet-400 mt-3" />
           <p className="text-xs text-white/40 mt-2">{summary.percent}% complete</p>
         </div>
         <div className="glass rounded-xl border border-orange-500/20 bg-orange-500/5 p-4">
@@ -251,7 +251,7 @@ export default function AchievementsPage() {
               <ProgressBar value={summary.nextUp.percent} className="bg-violet-400 mt-2" />
             </>
           ) : (
-            <p className="text-sm text-emerald-300 mt-3 flex items-center gap-1.5">
+            <p className="text-sm text-violet-300 mt-3 flex items-center gap-1.5">
               <Sparkles size={14} /> You unlocked everything!
             </p>
           )}

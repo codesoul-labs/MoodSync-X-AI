@@ -19,7 +19,19 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 SCHEMA_LOCK_ID = 74839201
-CORE_TABLES = ("users", "songs", "playlists", "playlist_songs", "mood_history", "journals", "achievements", "user_activities")
+CORE_TABLES = (
+    "users",
+    "songs",
+    "playlists",
+    "playlist_songs",
+    "mood_history",
+    "journals",
+    "achievements",
+    "user_activities",
+    "liked_songs",
+    "recently_played",
+    "followed_artists",
+)
 
 _init_lock = threading.Lock()
 _schema_ready = False
@@ -73,6 +85,13 @@ def migrate_schema() -> None:
         _add_column_if_missing("users", "password_plain", "VARCHAR(255)")
         _add_column_if_missing("users", "is_admin", "BOOLEAN DEFAULT FALSE")
         _add_column_if_missing("users", "last_login_at", "TIMESTAMP")
+        # DEFAULT TRUE so existing accounts keep working; new signups set False explicitly.
+        _add_column_if_missing("users", "email_verified", "BOOLEAN DEFAULT TRUE")
+        _add_column_if_missing("users", "email_verify_token", "VARCHAR(128)")
+        _add_column_if_missing("users", "email_verify_code", "VARCHAR(12)")
+        _add_column_if_missing("users", "email_verify_expires", "TIMESTAMP")
+        _add_column_if_missing("users", "google_sub", "VARCHAR(64)")
+        _add_column_if_missing("users", "auth_provider", "VARCHAR(20) DEFAULT 'local'")
     if "songs" in inspect(db.engine).get_table_names():
         for col, ddl in [
             ("language", "VARCHAR(50) DEFAULT 'English'"),

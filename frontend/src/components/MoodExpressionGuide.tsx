@@ -80,7 +80,7 @@ export default function MoodExpressionGuide({ activeMood, compact, mobileHorizon
                   >
                     {m}
                     {isActive && (
-                      <span className="ml-1.5 text-[10px] uppercase tracking-wide text-emerald-300 font-semibold">
+                      <span className="ml-1.5 text-[10px] uppercase tracking-wide text-violet-300 font-semibold">
                         detecting…
                       </span>
                     )}

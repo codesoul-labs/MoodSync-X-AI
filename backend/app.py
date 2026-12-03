@@ -43,7 +43,7 @@ from models import (
     UserActivity,
     db,
 )
-from music.music_library import get_languages, get_suggestions, search_songs
+from music.music_library import get_languages, get_suggestions, grouped_search, search_songs
 from music.jiosaavn_service import (
     playback_mood_for_detected,
     resolve_playback,
@@ -67,6 +67,22 @@ from services.admin_service import (
     get_user_full_detail,
 )
 from services.music_assistant_service import handle_assistant_message
+from services.library_service import (
+    follow_artist,
+    get_daily_mixes,
+    get_music_collection,
+    get_music_home,
+    get_radio_station,
+    get_smart_mood_playlists,
+    is_following_artist,
+    like_song,
+    list_followed_artists,
+    list_liked_songs,
+    list_recent_plays,
+    record_play,
+    unfollow_artist,
+    unlike_song,
+)
 from services.profile_service import get_profile_bundle
 
 
@@ -91,6 +107,8 @@ def create_app(test_config=None):
             [
                 "http://localhost:5173",
                 "https://localhost:5173",
+                "https://localhost",
+                "capacitor://localhost",
                 "http://127.0.0.1:5173",
                 "https://127.0.0.1:5173",
                 r"http://192\.168\.\d{1,3}\.\d{1,3}:5173",
@@ -230,6 +248,11 @@ def create_app(test_config=None):
         if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             return jsonify({"error": "Enter a valid email address"}), 400
 
+        # Real Gmail only (no SMTP). Tests may use other domains.
+        if not app.config.get("TESTING"):
+            if not (email.endswith("@gmail.com") or email.endswith("@googlemail.com")):
+                return jsonify({"error": "Use a real Gmail address (@gmail.com)"}), 400
+
         pwd_err = validate_password(password)
         if pwd_err:
             return jsonify({"error": pwd_err}), 400
@@ -242,7 +265,14 @@ def create_app(test_config=None):
         if lang not in SUPPORTED_LANGUAGES:
             lang = "English"
         try:
-            user = User(name=name, email=email, password=hashed, password_plain=password, preferred_language=lang)
+            user = User(
+                name=name,
+                email=email,
+                password=hashed,
+                password_plain=password,
+                preferred_language=lang,
+                email_verified=True,
+            )
             db.session.add(user)
             db.session.commit()
         except SQLAlchemyError:
@@ -268,6 +298,10 @@ def create_app(test_config=None):
             return jsonify({"error": "Invalid email or password"}), 401
 
         user.last_login_at = datetime.utcnow()
+        user.email_verified = True
+        user.email_verify_token = None
+        user.email_verify_code = None
+        user.email_verify_expires = None
         if not user.password_plain:
             user.password_plain = password
         db.session.commit()
@@ -275,6 +309,70 @@ def create_app(test_config=None):
 
         token = create_access_token(identity=user.id)
         return jsonify({"token": token, "user": user.to_dict()})
+
+    @app.get("/api/auth/google-status")
+    @limiter.exempt
+    def google_status():
+        from services.google_auth_service import google_client_ids, google_sign_in_configured
+
+        ids = google_client_ids()
+        return jsonify({
+            "enabled": google_sign_in_configured(),
+            "clientId": ids[0] if ids else None,
+        })
+
+    @app.post("/api/auth/google")
+    @limiter.limit("20 per minute")
+    def google_sign_in():
+        from services.google_auth_service import (
+            google_sign_in_configured,
+            upsert_user_from_google,
+            verify_google_id_token,
+        )
+
+        if not google_sign_in_configured():
+            return jsonify({
+                "error": "Google Sign-In is not configured. Set GOOGLE_CLIENT_ID in backend/.env",
+                "code": "GOOGLE_NOT_CONFIGURED",
+            }), 503
+
+        data = request.get_json() or {}
+        credential = (data.get("credential") or data.get("idToken") or "").strip()
+        if not credential:
+            return jsonify({"error": "Missing Google credential"}), 400
+
+        lang = (data.get("preferredLanguage") or "English").strip()
+        if lang not in SUPPORTED_LANGUAGES:
+            lang = "English"
+
+        try:
+            claims = verify_google_id_token(credential)
+            user, created = upsert_user_from_google(claims, preferred_language=lang)
+        except RuntimeError as exc:
+            return jsonify({"error": str(exc)}), 503
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 401
+        except Exception:
+            app.logger.exception("Google sign-in failed")
+            return jsonify({"error": "Google sign-in failed. Try again."}), 401
+
+        if user.is_admin:
+            return jsonify({"error": "Admin accounts use the Admin portal password login."}), 403
+
+        user.last_login_at = datetime.utcnow()
+        db.session.commit()
+        log_activity(
+            user.id,
+            "google_login",
+            f"{'New Google account' if created else 'Google sign-in'}: {user.email}",
+        )
+        token = create_access_token(identity=user.id)
+        return jsonify({
+            "token": token,
+            "user": user.to_dict(),
+            "created": created,
+            "message": "Signed in with Google. Check your Gmail for Google’s security alert if this is a new device.",
+        })
 
     @app.get("/api/profile")
     @jwt_required()
@@ -478,43 +576,188 @@ def create_app(test_config=None):
     def browse_songs():
         q = request.args.get("q", "")
         language = request.args.get("language")
+        prefer = request.args.get("prefer")
         mood = request.args.get("mood")
         search_type = request.args.get("type", "auto")
         page = request.args.get("page", 1, type=int)
         per_page = request.args.get("per_page", 60, type=int)
         return jsonify(
-            search_songs(q, language, mood, page, min(per_page, 100), search_type=search_type)
+            search_songs(
+                q,
+                language,
+                mood,
+                page,
+                min(max(per_page, 1), 200),
+                search_type=search_type,
+                prefer=prefer,
+            )
         )
 
     @app.get("/api/music/play/<saavn_id>")
     @jwt_required()
     def play_saavn_track(saavn_id):
-        track = resolve_playback(saavn_id)
+        # Optional expected title keeps image/title/stream locked to the clicked song
+        expected_title = (request.args.get("songName") or request.args.get("title") or "").strip()
+        track = resolve_playback(saavn_id, expected_title=expected_title or None)
         if not track:
             return jsonify({"error": "Could not load this song. Try searching again."}), 404
         return jsonify(track)
+
+    def _proxy_audio_response(audio_url: str, filename: str = "track.mp3"):
+        import requests as _req
+
+        try:
+            upstream = _req.get(
+                audio_url,
+                timeout=45,
+                headers={"User-Agent": "MoodSyncXAI/1.0", "Accept": "*/*"},
+            )
+        except Exception:
+            return jsonify({"error": "Could not fetch audio"}), 502
+        if upstream.status_code >= 400 or not upstream.content:
+            return jsonify({"error": "Audio unavailable"}), 404
+        from flask import Response
+
+        return Response(
+            upstream.content,
+            mimetype=upstream.headers.get("Content-Type", "audio/mpeg"),
+            headers={
+                "Content-Disposition": f'inline; filename="{filename}"',
+                "Cache-Control": "private, max-age=3600",
+                "Content-Length": str(len(upstream.content)),
+            },
+        )
+
+    @app.get("/api/music/download/<saavn_id>")
+    @jwt_required()
+    def download_saavn_audio(saavn_id):
+        """Proxy real track bytes so the client can save them for offline play."""
+        expected_title = (request.args.get("songName") or request.args.get("title") or "").strip()
+        track = resolve_playback(saavn_id, expected_title=expected_title or None)
+        if not track or not track.get("audioUrl"):
+            return jsonify({"error": "Could not download this song"}), 404
+        safe = "".join(c for c in (track.get("songName") or "track") if c.isalnum() or c in " -_")[:40]
+        return _proxy_audio_response(track["audioUrl"], f"{safe or 'track'}.mp3")
+
+    @app.post("/api/music/download")
+    @jwt_required()
+    def download_song_by_meta():
+        """Download real audio by song metadata (for tracks without saavnId)."""
+        data = request.get_json() or {}
+        sid = (data.get("saavnId") or "").strip()
+        if sid:
+            track = resolve_playback(sid, expected_title=(data.get("songName") or "").strip() or None)
+        else:
+            track = resolve_track(
+                data.get("songName"),
+                artist=data.get("artist"),
+                movie=data.get("movie") or data.get("album"),
+                language=data.get("language"),
+            )
+        if not track or not track.get("audioUrl"):
+            return jsonify({"error": "Could not download this song"}), 404
+        safe = "".join(c for c in (track.get("songName") or "track") if c.isalnum() or c in " -_")[:40]
+        return _proxy_audio_response(track["audioUrl"], f"{safe or 'track'}.mp3")
 
     @app.get("/api/music/suggest")
     @jwt_required()
     def music_suggest():
         q = request.args.get("q", "")
         language = request.args.get("language")
-        return jsonify(get_suggestions(q, language))
+        items = get_suggestions(q, language)
+        return jsonify({"items": items})
+
+    @app.get("/api/music/search-grouped")
+    @jwt_required()
+    def music_search_grouped():
+        q = request.args.get("q", "")
+        language = request.args.get("language")
+        prefer = request.args.get("prefer")
+        limit = request.args.get("per_page", 120, type=int)
+        return jsonify(
+            grouped_search(
+                q,
+                language=language,
+                song_limit=min(max(limit, 40), 200),
+                prefer=prefer,
+            )
+        )
 
     @app.get("/api/music/new")
     @jwt_required()
     def music_new():
         language = request.args.get("language")
-        limit = request.args.get("limit", 30, type=int)
-        from music.jiosaavn_service import get_new_releases
-        items = get_new_releases(language=language, limit=min(limit, 50))
+        limit = request.args.get("limit", 80, type=int)
+        # Also accept per_page from search UI
+        if request.args.get("per_page", type=int):
+            limit = request.args.get("per_page", type=int)
+        from music.jiosaavn_service import get_catalog_page
+        lang_norm = (language or "Global").strip() or "Global"
+        # Unlimited online catalog (all languages or one language)
+        pack = get_catalog_page(
+            language=lang_norm,
+            page=1,
+            per_page=min(max(limit, 40), 120),
+        )
         return jsonify({
-            "items": items,
-            "total": len(items),
+            "items": pack.get("items") or [],
+            "total": pack.get("total") or 0,
+            "hasMore": pack.get("hasMore"),
+            "unlimited": True,
             "searchType": "new",
-            "title": "New & trending songs",
-            "subtitle": "Latest releases · updated live",
+            "title": pack.get("title") or "All language songs",
+            "subtitle": pack.get("subtitle") or "Unlimited online · keep loading",
+            "source": "saavn",
+            "language": pack.get("language"),
         })
+
+    @app.get("/api/music/catalog/all")
+    @jwt_required()
+    def music_catalog_all():
+        """Full online song pack for every supported language."""
+        per_language = request.args.get("per_language", 80, type=int)
+        total_limit = request.args.get("limit", 500, type=int)
+        from music.jiosaavn_service import get_all_languages_catalog
+        return jsonify(
+            get_all_languages_catalog(
+                per_language=min(max(per_language, 20), 200),
+                total_limit=min(max(total_limit, 40), 800),
+            )
+        )
+
+    @app.get("/api/music/catalog/page")
+    @jwt_required()
+    def music_catalog_page():
+        """Spotify/Gaana-style paginated online catalog — keep loading for more songs."""
+        language = request.args.get("language") or "Global"
+        page = request.args.get("page", 1, type=int)
+        per_page = request.args.get("per_page", 60, type=int)
+        from music.jiosaavn_service import get_catalog_page
+        return jsonify(
+            get_catalog_page(
+                language=language,
+                page=page,
+                per_page=min(max(per_page, 20), 100),
+            )
+        )
+
+    @app.get("/api/music/browse/page")
+    @jwt_required()
+    def music_browse_page():
+        """Live paginated browse tile results (vibes, festivals, podcasts, movie vibes)."""
+        q = (request.args.get("q") or "").strip()
+        page = request.args.get("page", 1, type=int)
+        per_page = request.args.get("per_page", 50, type=int)
+        title = request.args.get("title")
+        from music.jiosaavn_service import get_browse_page
+        return jsonify(
+            get_browse_page(
+                q,
+                page=page,
+                per_page=min(max(per_page, 10), 50),
+                title=title,
+            )
+        )
 
     @app.post("/api/music/warm")
     @jwt_required()
@@ -523,12 +766,157 @@ def create_app(test_config=None):
         threading.Thread(target=warm_music_cache, daemon=True, name="music-warm-client").start()
         return jsonify({"ok": True})
 
+    @app.get("/api/music/home")
+    @jwt_required()
+    def music_home():
+        language = request.args.get("language")
+        return jsonify(get_music_home(get_jwt_identity(), language=language))
+
+    @app.get("/api/music/likes")
+    @jwt_required()
+    def music_likes():
+        limit = request.args.get("limit", 100, type=int)
+        return jsonify({"items": list_liked_songs(get_jwt_identity(), limit=min(limit, 200))})
+
+    @app.post("/api/music/likes")
+    @jwt_required()
+    def music_like():
+        data = request.get_json() or {}
+        if not data.get("songName") and not data.get("saavnId"):
+            return jsonify({"error": "songName or saavnId required"}), 400
+        item = like_song(get_jwt_identity(), data)
+        return jsonify({"ok": True, "song": item})
+
+    @app.delete("/api/music/likes/<path:track_key>")
+    @jwt_required()
+    def music_unlike(track_key):
+        ok = unlike_song(get_jwt_identity(), track_key)
+        if not ok:
+            return jsonify({"error": "Not found"}), 404
+        return jsonify({"ok": True})
+
+    @app.get("/api/music/recent")
+    @jwt_required()
+    def music_recent():
+        limit = request.args.get("limit", 30, type=int)
+        return jsonify({"items": list_recent_plays(get_jwt_identity(), limit=min(limit, 80))})
+
+    @app.post("/api/music/play-event")
+    @jwt_required()
+    def music_play_event():
+        data = request.get_json() or {}
+        if not data.get("songName") and not data.get("saavnId"):
+            return jsonify({"error": "songName or saavnId required"}), 400
+        item = record_play(get_jwt_identity(), data)
+        return jsonify({"ok": True, "song": item})
+
+    @app.get("/api/music/radio")
+    @jwt_required()
+    def music_radio():
+        artist = request.args.get("artist")
+        song_name = request.args.get("songName") or request.args.get("q")
+        language = request.args.get("language")
+        limit = request.args.get("limit", 24, type=int)
+        items = get_radio_station(
+            artist=artist,
+            song_name=song_name,
+            language=language,
+            limit=min(max(limit, 8), 40),
+        )
+        return jsonify({
+            "items": items,
+            "total": len(items),
+            "title": f"Radio · {artist or song_name or 'For you'}",
+            "subtitle": "Similar songs keep playing",
+        })
+
+    @app.get("/api/music/mixes")
+    @jwt_required()
+    def music_mixes():
+        language = request.args.get("language")
+        return jsonify({"items": get_daily_mixes(get_jwt_identity(), language=language)})
+
+    @app.get("/api/music/collection/<path:slug>")
+    @jwt_required()
+    def music_collection(slug):
+        language = request.args.get("language")
+        data = get_music_collection(get_jwt_identity(), slug, language=language)
+        if data.get("error") == "not_found":
+            return jsonify(data), 404
+        return jsonify(data)
+
+    @app.get("/api/music/smart-mood-playlists")
+    @jwt_required()
+    def music_smart_mood_playlists():
+        language = request.args.get("language")
+        return jsonify({"items": get_smart_mood_playlists(get_jwt_identity(), language=language)})
+
+    @app.get("/api/music/following")
+    @jwt_required()
+    def music_following():
+        return jsonify({"items": list_followed_artists(get_jwt_identity())})
+
+    @app.get("/api/music/following/check")
+    @jwt_required()
+    def music_following_check():
+        artist = request.args.get("artist") or ""
+        return jsonify({"followed": is_following_artist(get_jwt_identity(), artist)})
+
+    @app.post("/api/music/following")
+    @jwt_required()
+    def music_follow():
+        data = request.get_json() or {}
+        artist = (data.get("artist") or data.get("name") or "").strip()
+        if not artist:
+            return jsonify({"error": "artist required"}), 400
+        try:
+            item = follow_artist(get_jwt_identity(), artist, language=data.get("language"))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        return jsonify({"ok": True, "artist": item})
+
+    @app.delete("/api/music/following/<path:artist>")
+    @jwt_required()
+    def music_unfollow(artist):
+        ok = unfollow_artist(get_jwt_identity(), artist)
+        if not ok:
+            return jsonify({"error": "Not found"}), 404
+        return jsonify({"ok": True})
+
+    @app.get("/api/songs/<song_id>/audio")
+    @jwt_required()
+    def song_audio_file(song_id):
+        """Raw local MP3 bytes for offline playback (JWT required)."""
+        song = Song.query.get(song_id)
+        if not song or not song.audio_file:
+            return jsonify({"error": "Offline audio not found"}), 404
+        path = resolve_audio_path(song.audio_file)
+        if not path:
+            return jsonify({"error": "Audio file missing on disk"}), 404
+        return send_from_directory(
+            app.config["MUSIC_FOLDER"],
+            os.path.basename(song.audio_file),
+            mimetype="audio/mpeg",
+            conditional=True,
+            as_attachment=False,
+        )
+
     @app.get("/api/songs/<song_id>/stream")
     @jwt_required()
     def stream_song(song_id):
         song = Song.query.get(song_id)
         if not song:
             return jsonify({"error": "Song not found"}), 404
+
+        # Prefer local offline audio first (works without Saavn / online CDN)
+        if song.audio_file and resolve_audio_path(song.audio_file):
+            return jsonify(
+                {
+                    "audioUrl": f"/api/songs/{song.id}/audio",
+                    "offline": True,
+                    "song": song.to_dict(),
+                }
+            )
 
         if song.preview_url and song.preview_url.startswith("http"):
             return jsonify({"audioUrl": song.preview_url, "song": song.to_dict()})
@@ -542,17 +930,50 @@ def create_app(test_config=None):
         if resolved:
             return jsonify({"audioUrl": resolved["audioUrl"], "song": resolved})
 
-        if song.audio_file:
-            path = resolve_audio_path(song.audio_file)
-            if path:
-                return send_from_directory(
-                    app.config["MUSIC_FOLDER"],
-                    os.path.basename(song.audio_file),
-                    mimetype="audio/mpeg",
-                    conditional=True,
-                )
-
         return jsonify({"error": "Could not load real audio for this song"}), 404
+
+    @app.get("/api/music/offline")
+    @jwt_required()
+    def music_offline_catalog():
+        """Full local offline song pack — every seeded track with playable audio."""
+        from data.seed_songs import seed_songs
+
+        try:
+            seed_songs()
+        except Exception:
+            app.logger.exception("offline seed refresh failed")
+
+        mood = (request.args.get("mood") or "").strip().upper() or None
+        language = (request.args.get("language") or "").strip() or None
+        q = Song.query.filter_by(source="local")
+        if mood:
+            from models import MoodEnum
+
+            try:
+                q = q.filter_by(mood=MoodEnum(mood))
+            except ValueError:
+                pass
+        if language and language.lower() not in ("global", "all", "any"):
+            q = q.filter(Song.language.ilike(language))
+        songs = q.order_by(Song.language, Song.song_name).all()
+        items = []
+        for song in songs:
+            payload = song.to_dict()
+            if song.audio_file and resolve_audio_path(song.audio_file):
+                payload["audioUrl"] = f"/api/songs/{song.id}/audio"
+                payload["playUrl"] = f"/api/songs/{song.id}/stream"
+                payload["offline"] = True
+                items.append(payload)
+        return jsonify(
+            {
+                "items": items,
+                "total": len(items),
+                "title": "Offline songs",
+                "subtitle": f"{len(items)} local tracks ready without internet",
+                "source": "offline",
+                "hasMore": False,
+            }
+        )
 
     @app.post("/api/songs/resolve")
     @jwt_required()

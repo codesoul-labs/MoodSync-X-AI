@@ -81,12 +81,12 @@ export default function LiveMoodPanel({
             <span className="relative flex h-2.5 w-2.5">
               <span
                 className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  live.faceDetected && !live.calibrating ? 'animate-ping bg-emerald-400' : 'bg-white/30'
+                  live.faceDetected && !live.calibrating ? 'animate-ping bg-violet-400' : 'bg-white/30'
                 }`}
               />
               <span
                 className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  live.faceDetected ? (live.calibrating ? 'bg-amber-400' : 'bg-emerald-400') : 'bg-white/40'
+                  live.faceDetected ? (live.calibrating ? 'bg-amber-400' : 'bg-violet-400') : 'bg-white/40'
                 }`}
               />
             </span>
@@ -104,7 +104,7 @@ export default function LiveMoodPanel({
             <span
               className={`text-xs px-2.5 py-1 rounded-full border max-lg:w-full max-lg:text-[11px] max-lg:leading-snug max-lg:whitespace-normal max-lg:text-left ${
                 live.reliability === 'high'
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
                   : live.reliability === 'medium'
                     ? 'bg-amber-500/15 text-amber-200 border-amber-500/25'
                     : 'bg-white/5 text-white/50 border-white/15'
@@ -138,7 +138,7 @@ export default function LiveMoodPanel({
                 </p>
               )}
               {playbackMood && playbackMood !== syncedMood && (
-                <p className="text-xs text-emerald-300/90 mt-2">
+                <p className="text-xs text-violet-300/90 mt-2">
                   Music playing: {playbackMood.toLowerCase()} songs (matched to help your mood)
                 </p>
               )}

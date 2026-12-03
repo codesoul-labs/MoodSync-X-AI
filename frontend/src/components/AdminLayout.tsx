@@ -20,13 +20,17 @@ export default function AdminLayout() {
     );
   }
 
-  if (!user || !isAdmin) {
-    return <Navigate to="/login" replace />;
+  if (!user) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  if (!isAdmin) {
+    return <Navigate to="/choose-mode" replace />;
   }
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/admin/login');
   };
 
   return (

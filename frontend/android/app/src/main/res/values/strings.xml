@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MoodSync X AI</string>
+    <string name="title_activity_main">MoodSync X AI</string>
+    <string name="package_name">com.moodsync.xai</string>
+    <string name="custom_url_scheme">com.moodsync.xai</string>
+</resources>

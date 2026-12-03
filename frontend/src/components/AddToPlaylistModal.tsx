@@ -135,7 +135,7 @@ export default function AddToPlaylistModal({ open, song, onClose, onSaved }: Pro
           <p className="text-sm text-red-300 mb-3 p-2 rounded-lg bg-red-500/10 border border-red-500/20">{error}</p>
         ) : null}
         {success ? (
-          <p className="text-sm text-emerald-300 mb-3 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2">
+          <p className="text-sm text-violet-300 mb-3 p-2 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center gap-2">
             <Check size={16} /> {success}
           </p>
         ) : null}

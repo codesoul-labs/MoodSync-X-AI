@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'config/api_config.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
+import 'screens/mode_chooser_screen.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
 import 'services/player_service.dart';
@@ -37,6 +38,7 @@ class MoodSyncApp extends StatelessWidget {
       routes: {
         '/': (_) => const _SplashGate(),
         '/login': (_) => const LoginScreen(),
+        '/choose-mode': (_) => const ModeChooserScreen(),
         '/home': (_) => const HomeShell(),
       },
     );
@@ -67,8 +69,9 @@ class _SplashGate extends StatelessWidget {
         ),
       );
     }
+    // Hotstar-style: after login / open session → pick Mood Base or Only Music
     if (auth.user != null) {
-      return const HomeShell();
+      return const ModeChooserScreen();
     }
     return const LoginScreen();
   }

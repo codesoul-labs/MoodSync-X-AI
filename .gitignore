@@ -9,3 +9,8 @@ backend/uploads/moods/*
 node_modules/
 dist/
 .DS_Store
+.vercel
+
+# Android signing (never commit)
+frontend/android/moodsync-release.keystore
+frontend/android/keystore.properties

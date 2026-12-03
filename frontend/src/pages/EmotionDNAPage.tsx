@@ -6,6 +6,7 @@ import {
   Dna,
   RefreshCw,
   ScanFace,
+  Share2,
   TrendingUp,
 } from 'lucide-react';
 import api, { MOOD_COLORS, MOOD_EMOJI, MOODS, type Mood } from '../api/client';
@@ -112,6 +113,20 @@ export default function EmotionDNAPage() {
     })).sort((a, b) => b.pct - a.pct);
   }, [dna]);
 
+  const shareDna = async () => {
+    if (!dna || !dominant) return;
+    const text = `My MoodSync Emotion DNA: mostly ${dominant.toLowerCase()} (${Math.round(dna.dominantPercentage)}%). ${dna.insight}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'My Emotion DNA', text });
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   if (loading && !dna) {
     return <DnaSkeleton />;
   }
@@ -130,15 +145,28 @@ export default function EmotionDNAPage() {
               Your unique emotional fingerprint — built from every Mood Sync session, journal entry, and check-in.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="self-start p-2 rounded-lg border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 disabled:opacity-50"
-            aria-label="Refresh Emotion DNA"
-          >
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-          </button>
+          <div className="flex items-center gap-2 self-start">
+            {hasData ? (
+              <button
+                type="button"
+                onClick={() => void shareDna()}
+                className="p-2 rounded-lg border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10"
+                aria-label="Share Emotion DNA"
+                title="Share"
+              >
+                <Share2 size={16} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={load}
+              disabled={loading}
+              className="p-2 rounded-lg border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 disabled:opacity-50"
+              aria-label="Refresh Emotion DNA"
+            >
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -293,8 +321,8 @@ export default function EmotionDNAPage() {
 
           {/* Wellness tip */}
           {dominantProfile?.wellnessTip ? (
-            <section className="glass rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 sm:p-6">
-              <p className="text-xs uppercase tracking-wider text-emerald-300/70 mb-2">Wellness tip</p>
+            <section className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-5 sm:p-6">
+              <p className="text-xs uppercase tracking-wider text-violet-300/70 mb-2">Wellness tip</p>
               <p className="text-sm text-white/75 leading-relaxed">{dominantProfile.wellnessTip}</p>
               {dominantProfile.musicVibe ? (
                 <p className="text-xs text-white/40 mt-3">

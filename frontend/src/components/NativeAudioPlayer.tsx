@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Pause, Play } from 'lucide-react';
 import type { Song } from '../types/music';
-import { getCachedAudioUrl, resolveSongAudio } from '../lib/audioResolve';
+import { getCachedAudioUrl, invalidateSongAudio, resolveSongAudio } from '../lib/audioResolve';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 
 interface Props {
@@ -216,23 +216,27 @@ function LocalNativeAudioPlayer({
 
   onEndedRef.current = onEnded;
 
-  const loadAudio = useCallback(async (target: Song) => {
-    const instant = getCachedAudioUrl(target);
-    if (instant) {
-      setSrc(instant);
-      setLoading(false);
-      setError('');
-      return;
+  const loadAudio = useCallback(async (target: Song, force = false) => {
+    if (!force) {
+      const instant = getCachedAudioUrl(target);
+      if (instant) {
+        setSrc(instant);
+        setLoading(false);
+        setError('');
+        return;
+      }
+    } else {
+      invalidateSongAudio(target);
     }
 
     setLoading(true);
     setError('');
 
     try {
-      const url = await resolveSongAudio(target);
+      const url = await resolveSongAudio(target, { force });
       setSrc(url);
     } catch {
-      setError(`Could not play "${target.songName}". Search the exact song or singer name.`);
+      setError(`Could not play "${target.songName}". Try another version.`);
       setSrc(null);
     } finally {
       setLoading(false);
@@ -247,8 +251,8 @@ function LocalNativeAudioPlayer({
     const instant = getCachedAudioUrl(song);
     setSrc(instant ?? null);
     setLoading(!instant);
-    if (!instant) void loadAudio(song);
-  }, [song.id, song.saavnId, song.songName, song.playUrl, song.audioUrl, loadAudio]);
+    if (!instant) void loadAudio(song, false);
+  }, [song.id, song.saavnId, song.songName, song.playUrl, loadAudio]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -267,9 +271,12 @@ function LocalNativeAudioPlayer({
     const onPause = () => setPlaying(false);
     const onEnd = () => onEndedRef.current?.();
     const onErr = () => {
-      if (retryRef.current >= 1) return;
+      if (retryRef.current >= 2) {
+        setError('Playback failed. Try another song.');
+        return;
+      }
       retryRef.current += 1;
-      void loadAudio(song);
+      void loadAudio(song, true);
     };
 
     audio.addEventListener('timeupdate', onTime);

@@ -3,8 +3,10 @@ import { MOOD_PROFILES } from '../data/moodProfiles';
 import type { Song } from '../types/music';
 import AddToPlaylistModal from './AddToPlaylistModal';
 import SongCard from './SongCard';
-import { Music, Play, RefreshCw, Volume2 } from 'lucide-react';
+import { Music, Play, RefreshCw, Sparkles, Volume2 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppMode } from '../context/ModeContext';
 import { useMusicPlayer } from '../context/MusicPlayerContext';
 
 interface Props {
@@ -35,11 +37,18 @@ export default function MoodPlaybackPanel({
   playbackMood,
 }: Props) {
   const { playQueue, current, queueIndex } = useMusicPlayer();
+  const { setMode } = useAppMode();
+  const navigate = useNavigate();
   const [saveSong, setSaveSong] = useState<Song | null>(null);
   const [saveToast, setSaveToast] = useState('');
   const profile = MOOD_PROFILES[mood];
   const color = MOOD_COLORS[mood];
   const nowPlaying = current || songs[0] || null;
+
+  const openInMusicHome = () => {
+    setMode('music', true);
+    navigate('/music');
+  };
 
   return (
     <div className="glass p-5 max-lg:p-4 space-y-4 max-lg:space-y-3 border-2 min-w-0" style={{ borderColor: `${color}44` }}>
@@ -61,29 +70,41 @@ export default function MoodPlaybackPanel({
               <p className="text-sm text-purple-200/90 mt-1.5 leading-relaxed max-lg:text-xs break-words">{therapeuticNote}</p>
             )}
             {playbackMood && playbackMood !== mood && (
-              <p className="text-xs text-emerald-300/80 mt-1 max-lg:leading-relaxed break-words">
+              <p className="text-xs text-violet-300/80 mt-1 max-lg:leading-relaxed break-words">
                 Playing {playbackMood.toLowerCase()} songs for your {mood.toLowerCase()} mood
               </p>
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onScanAgain}
-          disabled={loading}
-          className="px-4 py-2 rounded-xl border border-white/15 text-sm text-white/70 hover:bg-white/10 flex items-center justify-center gap-2 disabled:opacity-50 shrink-0 max-lg:w-full max-lg:py-2.5"
-        >
-          <RefreshCw size={16} />
-          Scan again
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0 max-lg:w-full">
+          {songs.length > 0 ? (
+            <button
+              type="button"
+              onClick={openInMusicHome}
+              className="px-4 py-2 rounded-xl border border-sky-400/30 bg-sky-500/10 text-sm text-sky-100 hover:bg-sky-500/20 flex items-center justify-center gap-2 max-lg:w-full max-lg:py-2.5"
+            >
+              <Sparkles size={16} />
+              Open in Only Music
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onScanAgain}
+            disabled={loading}
+            className="px-4 py-2 rounded-xl border border-white/15 text-sm text-white/70 hover:bg-white/10 flex items-center justify-center gap-2 disabled:opacity-50 max-lg:w-full max-lg:py-2.5"
+          >
+            <RefreshCw size={16} />
+            Scan again
+          </button>
+        </div>
       </div>
 
       {saveToast ? (
-        <p className="text-xs text-center text-emerald-300/90">{saveToast}</p>
+        <p className="text-xs text-center text-violet-300/90">{saveToast}</p>
       ) : null}
 
       {sessionLocked && songs.length > 1 && (
-        <p className="text-xs text-emerald-300/90 text-center">
+        <p className="text-xs text-violet-300/90 text-center">
           {songs.length} unique tracks · one song per artist · auto-plays in order
         </p>
       )}
@@ -104,7 +125,7 @@ export default function MoodPlaybackPanel({
           className="rounded-xl p-4 space-y-3 border bg-black/30"
           style={{ borderColor: `${color}55` }}
         >
-          <div className="flex items-center gap-2 text-emerald-300 text-sm font-medium">
+          <div className="flex items-center gap-2 text-violet-300 text-sm font-medium">
             <Volume2 size={18} className={autoPlaying ? 'animate-pulse' : ''} />
             {autoPlaying
               ? `Now playing — track ${queueIndex + 1} of ${songs.length}`

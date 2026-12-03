@@ -49,7 +49,7 @@ export const MOOD_PROFILES: Record<Mood, MoodProfile> = {
       'Your face is soft and steady — no big smile, no sadness. This is the calm zone: peaceful, relaxed, mind at ease. Mellow soothing music fits perfectly.',
     musicVibe: 'Jubin Nautiyal & Arijit Singh — soft acoustic melodies',
     wellnessTip: 'Savor this calm. A few mindful breaths can deepen this relaxed feeling.',
-    gradient: 'from-emerald-500/30 via-teal-500/20 to-green-400/10',
+    gradient: 'from-violet-500/30 via-purple-500/20 to-fuchsia-400/10',
     glow: MOOD_COLORS.RELAXED,
   },
   NEUTRAL: {

@@ -1,6 +1,25 @@
 class MoodConstants {
   static const moods = ['HAPPY', 'SAD', 'ANGRY', 'RELAXED', 'NEUTRAL'];
-  static const languages = ['English', 'Hindi', 'Tamil', 'Telugu', 'Punjabi', 'Kannada'];
+  static const languages = [
+    'English',
+    'Hindi',
+    'Tamil',
+    'Telugu',
+    'Punjabi',
+    'Kannada',
+    'Malayalam',
+    'Marathi',
+    'Bengali',
+    'Gujarati',
+    'Bhojpuri',
+    'Haryanvi',
+    'Spanish',
+    'Korean',
+    'Arabic',
+    'Japanese',
+    'French',
+    'Portuguese',
+  ];
 
   static const emoji = {
     'HAPPY': '😊',

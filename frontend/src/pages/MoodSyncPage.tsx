@@ -236,7 +236,7 @@ export default function MoodSyncPage() {
       )}
 
       {detectedMood && autoPlaying && !loadingSongs && playlist.length > 0 && (
-        <p className="text-center text-sm text-emerald-300/80 max-lg:text-xs max-lg:leading-relaxed max-lg:px-0.5">
+        <p className="text-center text-sm text-violet-300/80 max-lg:text-xs max-lg:leading-relaxed max-lg:px-0.5">
           {MOOD_PROFILES[detectedMood].title} — songs play one after another. Use the player bar to
           pause or skip.
         </p>

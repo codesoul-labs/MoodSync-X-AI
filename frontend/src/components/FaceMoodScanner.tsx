@@ -297,15 +297,15 @@ export default function FaceMoodScanner({
           <span className="font-medium max-lg:text-sm">Live Face Scanner</span>
         </div>
         {cameraOn && (
-          <span className="text-[10px] uppercase tracking-widest font-semibold flex items-center gap-1.5 text-emerald-400">
+          <span className="text-[10px] uppercase tracking-widest font-semibold flex items-center gap-1.5 text-violet-400">
             {detectionLocked ? (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />
                 Locked
               </>
             ) : (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
                 Live
               </>
             )}
@@ -362,7 +362,7 @@ export default function FaceMoodScanner({
               {lockedMood && (
                 <span className="text-5xl block">{MOOD_EMOJI[lockedMood]}</span>
               )}
-              <p className="text-emerald-300 font-semibold text-sm max-lg:text-xs">Mood locked</p>
+              <p className="text-violet-300 font-semibold text-sm max-lg:text-xs">Mood locked</p>
               <p className="text-white/60 text-xs max-lg:leading-relaxed">Scanning stopped — songs play automatically</p>
             </div>
           </div>

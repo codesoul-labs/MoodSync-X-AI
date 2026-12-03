@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/mood_constants.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -48,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
         : await auth.login(_email.text, _password.text);
     if (mounted) setState(() => _loading = false);
     if (ok && mounted) {
-      Navigator.of(context).pushReplacementNamed('/home');
+      Navigator.of(context).pushReplacementNamed('/choose-mode');
     }
   }
 
@@ -93,10 +94,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _language,
-                  decoration: const InputDecoration(labelText: 'Language'),
-                  items: const [
-                    'English', 'Hindi', 'Tamil', 'Telugu', 'Punjabi', 'Kannada',
-                  ].map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
+                  decoration: const InputDecoration(
+                    labelText: 'Preferred song language',
+                    helperText: 'Home song icons show this language only',
+                  ),
+                  items: MoodConstants.languages
+                      .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                      .toList(),
                   onChanged: (v) => setState(() => _language = v ?? 'Hindi'),
                 ),
                 const SizedBox(height: 12),

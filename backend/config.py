@@ -30,5 +30,6 @@ class Config:
     MUSIC_FOLDER = os.path.join(BASE_DIR, "music_files")
     UPLOAD_MAX_SIZE_MB = int(os.getenv("UPLOAD_MAX_SIZE_MB", "5"))
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_AI_API_KEY", "")
     ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
     ALLOWED_MIMES = {"image/jpeg", "image/png", "image/webp"}

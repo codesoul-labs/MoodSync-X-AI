@@ -64,7 +64,7 @@ export default function CheckInPage() {
         <div className="glass p-4">
           <label className="text-sm text-white/70 block mb-2">Upload mood image (optional)</label>
           <input type="file" accept="image/*" onChange={handleImage} className="text-sm text-white/60" />
-          {imagePath && <p className="text-xs text-green-400 mt-1">Image saved</p>}
+          {imagePath && <p className="text-xs text-violet-300 mt-1">Image saved</p>}
         </div>
 
         {message && <p className="text-purple-300 text-sm">{message}</p>}

@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { MusicAssistantProvider } from '../context/MusicAssistantContext';
 import { MusicPlayerProvider, useMusicPlayer } from '../context/MusicPlayerContext';
 import Sidebar from './Sidebar';
 import GlobalPlayerBar from './GlobalPlayerBar';
-import FloatingMusicAssistant from './FloatingMusicAssistant';
 import MobileBottomNav from './MobileBottomNav';
 import MobileAppHeader from './MobileAppHeader';
 import { usePageTracker } from '../hooks/usePageTracker';
@@ -30,20 +28,17 @@ function AppShell() {
   ].join(' ');
 
   return (
-    <MusicAssistantProvider>
-      <div className="flex min-h-screen min-h-[100dvh]">
-        <Sidebar mobileOpen={mobileMenuOpen} onMobileOpenChange={setMobileMenuOpen} />
-        <main className={mainPadding}>
-          <MobileAppHeader />
-          <div className="mobile-page-stack">
-            <Outlet />
-          </div>
-        </main>
-        <GlobalPlayerBar />
-        <FloatingMusicAssistant />
-        <MobileBottomNav onMore={() => setMobileMenuOpen(true)} />
-      </div>
-    </MusicAssistantProvider>
+    <div className="flex min-h-screen min-h-[100dvh]">
+      <Sidebar mobileOpen={mobileMenuOpen} onMobileOpenChange={setMobileMenuOpen} />
+      <main className={mainPadding}>
+        <MobileAppHeader />
+        <div className="mobile-page-stack">
+          <Outlet />
+        </div>
+      </main>
+      <GlobalPlayerBar />
+      <MobileBottomNav onMore={() => setMobileMenuOpen(true)} />
+    </div>
   );
 }
 

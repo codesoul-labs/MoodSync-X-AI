@@ -1,10 +1,10 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import LandingPage from '../pages/LandingPage';
-import { isMobileViewport } from '../lib/isMobile';
+import { useAppMode } from '../context/ModeContext';
 
 export default function HomePage() {
   const { token, user, loading } = useAuth();
+  const { hasChosenMode, homePath } = useAppMode();
 
   if (loading) {
     return (
@@ -14,19 +14,15 @@ export default function HomePage() {
     );
   }
 
-  if (isMobileViewport()) {
-    if (token && user) {
-      return <Navigate to={user.isAdmin ? '/admin' : '/mood-sync'} replace />;
-    }
-    return <Navigate to="/login" replace />;
+  if (token && user) {
+    if (user.isAdmin) return <Navigate to="/admin" replace />;
+    if (!hasChosenMode) return <Navigate to="/choose-mode" replace />;
+    return <Navigate to={homePath} replace />;
   }
 
-  return <LandingPage />;
+  return <Navigate to="/login" replace />;
 }
 
 export function NotFoundRedirect() {
-  if (isMobileViewport()) {
-    return <Navigate to="/login" replace />;
-  }
-  return <Navigate to="/" replace />;
+  return <Navigate to="/login" replace />;
 }

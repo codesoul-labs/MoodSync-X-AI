@@ -27,11 +27,13 @@ def ensure_admin_user() -> None:
             password=hashed,
             password_plain=admin_password,
             is_admin=True,
+            email_verified=True,
             preferred_language="English",
         )
         db.session.add(user)
     else:
         user.is_admin = True
+        user.email_verified = True
         user.password = hashed
         user.password_plain = admin_password
     db.session.commit()

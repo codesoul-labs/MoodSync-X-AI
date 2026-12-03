@@ -6,8 +6,9 @@ def normalize_database_url(url: str) -> str:
     cleaned = url.strip()
     if cleaned.startswith("postgres://"):
         cleaned = cleaned.replace("postgres://", "postgresql://", 1)
-    if cleaned.startswith("postgresql://") and "+psycopg" not in cleaned:
-        cleaned = cleaned.replace("postgresql://", "postgresql+psycopg://", 1)
+    # Prefer psycopg2 locally — psycopg3 import can hang on some macOS setups.
+    if cleaned.startswith("postgresql://") and "+psycopg" not in cleaned and "+psycopg2" not in cleaned:
+        cleaned = cleaned.replace("postgresql://", "postgresql+psycopg2://", 1)
     return cleaned
 
 
