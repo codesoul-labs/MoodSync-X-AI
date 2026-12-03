@@ -12,7 +12,10 @@ ROOT_DIR = os.path.dirname(BASE_DIR)
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
+# Serverless filesystems (Vercel) are read-only except /tmp.
+_WRITABLE_BASE = "/tmp" if os.getenv("VERCEL") else BASE_DIR
+
+INSTANCE_DIR = os.path.join(_WRITABLE_BASE, "instance")
 os.makedirs(INSTANCE_DIR, exist_ok=True)
 
 _DATABASE_URL = build_database_url()
@@ -26,8 +29,8 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = engine_options(_DATABASE_URL)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DATABASE_BACKEND = database_label(_DATABASE_URL)
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads", "moods")
-    MUSIC_FOLDER = os.path.join(BASE_DIR, "music_files")
+    UPLOAD_FOLDER = os.path.join(_WRITABLE_BASE, "uploads", "moods")
+    MUSIC_FOLDER = os.path.join(_WRITABLE_BASE, "music_files")
     UPLOAD_MAX_SIZE_MB = int(os.getenv("UPLOAD_MAX_SIZE_MB", "5"))
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_AI_API_KEY", "")

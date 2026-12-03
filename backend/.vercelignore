@@ -1,0 +1,12 @@
+catalog
+instance
+uploads
+music_files
+venv
+tests
+scripts
+__pycache__
+*.mp3
+*.log
+.env
+.env.*
